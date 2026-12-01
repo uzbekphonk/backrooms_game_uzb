@@ -12,7 +12,7 @@ COPY shared ./shared
 COPY server ./server
 COPY client ./client
 
-RUN npm run build
+RUN rm -f shared/tsconfig.tsbuildinfo && npm run build
 
 FROM node:24-alpine AS runner
 WORKDIR /app
