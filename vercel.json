@@ -1,6 +1,6 @@
 {
   "framework": "vite",
-  "installCommand": "npm install --no-audit --no-fund",
+  "installCommand": "rm -f package-lock.json && npm install --no-audit --no-fund",
   "buildCommand": "npm --prefix shared run build && npm --prefix client run build",
   "outputDirectory": "client/dist",
   "rewrites": [
