@@ -117,8 +117,22 @@ export class ArchitectureBuilder {
     const dynamicMeshes: Array<{ id: string; mesh: THREE.Object3D; x: number; y: number; z: number }> = [];
     const interactableMeshes = new Map<string, THREE.Object3D>();
 
-    // Shared trim materials
-    const baseboardMat = this.makePBRMaterial('wood', 2, 1, { color: 0x3b3324, roughness: 0.65 });
+    // Level-specific architectural trim materials (no brown wood inside pools/factories!)
+    const trimKind =
+      level.id === 'level02_abandoned_pool'
+        ? 'pool_tile_teal'
+        : level.id === 'level03_industrial_facility'
+          ? 'industrial_metal'
+          : 'wood';
+    const baseboardMat = this.makePBRMaterial(trimKind, 2, 1, {
+      color:
+        level.id === 'level02_abandoned_pool'
+          ? 0x4b9aa6
+          : level.id === 'level03_industrial_facility'
+            ? 0x3f4347
+            : 0x3b3324,
+      roughness: level.id === 'level02_abandoned_pool' ? 0.25 : 0.65,
+    });
     const metalMat = this.makePBRMaterial('industrial_metal', 1, 1, {
       color: 0x7b8288,
       metalness: 0.72,
@@ -288,12 +302,83 @@ export class ArchitectureBuilder {
       }
     }
 
-    // 5. Realistic Animated Water Volumes
+    // 5. Realistic Animated Water Volumes + Underwater Glow
     for (const water of level.waterVolumes) {
       const { mesh, uniform } = this.buildWaterSurface(water);
       root.add(mesh);
       waterMeshes.push(mesh);
       waterUniforms.push(uniform);
+
+      const uwLight = new THREE.PointLight(
+        0x36e6ff,
+        8,
+        14,
+        1.6
+      );
+      uwLight.position.set(
+        (water.minX + water.maxX) * 0.5,
+        water.bottomY + 0.6,
+        (water.minZ + water.maxZ) * 0.5
+      );
+      root.add(uwLight);
+    }
+
+    // 5b. Level-Specific Ceiling Architecture & Environmental Signatures
+    if (level.id === 'level02_abandoned_pool') {
+      // Vaulted pool ceiling ribs across the main pool hall
+      const ribMat = this.makePBRMaterial('pool_tile_white', 2, 1);
+      for (let z = -20; z <= 6; z += 6.5) {
+        const beamGeo = this.trackGeo(createBevelledBoxGeometry(21.5, 0.38, 0.55, 0.04, 2));
+        const beam = new THREE.Mesh(beamGeo, ribMat);
+        beam.position.set(1, 3.92, z);
+        root.add(beam);
+      }
+    } else if (level.id === 'level03_industrial_facility') {
+      // Exposed steel I-beam trusses + rising steam hazard plume
+      for (let z = -20; z <= 20; z += 8) {
+        const trussGeo = this.trackGeo(createBevelledBoxGeometry(47, 0.32, 0.28, 0.02, 1));
+        const truss = new THREE.Mesh(trussGeo, darkMetalMat);
+        truss.position.set(0, 3.45, z);
+        root.add(truss);
+      }
+      for (const haz of level.hazards) {
+        if (haz.kind === 'steam') {
+          const steamCount = 160;
+          const sPos = new Float32Array(steamCount * 3);
+          for (let i = 0; i < steamCount; i++) {
+            sPos[i * 3] = haz.minX + Math.random() * (haz.maxX - haz.minX);
+            sPos[i * 3 + 1] = 0.2 + Math.random() * 2.6;
+            sPos[i * 3 + 2] = haz.minZ + Math.random() * (haz.maxZ - haz.minZ);
+          }
+          const sGeo = this.trackGeo(new THREE.BufferGeometry());
+          sGeo.setAttribute('position', new THREE.BufferAttribute(sPos, 3));
+          const sMat = this.trackMat(
+            new THREE.PointsMaterial({
+              color: 0xe6eef2,
+              size: 0.26,
+              transparent: true,
+              opacity: 0.38,
+              depthWrite: false,
+            })
+          );
+          root.add(new THREE.Points(sGeo, sMat));
+        }
+      }
+    } else if (level.id === 'level04_forgotten_office') {
+      // Server room blinking LED strips & overhead air ducts
+      const ductGeo = this.trackGeo(createBevelledBoxGeometry(0.55, 0.34, 44, 0.02, 1));
+      const duct = new THREE.Mesh(ductGeo, metalMat);
+      duct.position.set(0, 3.12, 0);
+      root.add(duct);
+
+      const ledMat = this.trackMat(
+        new THREE.MeshStandardMaterial({ color: 0x38ff8c, emissive: 0x26e878, emissiveIntensity: 1.8 })
+      );
+      for (let z = -18; z <= -6; z += 3) {
+        const strip = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(0.06, 0.9, 0.55)), ledMat);
+        strip.position.set(22.4, 1.2, z);
+        root.add(strip);
+      }
     }
 
     // 6. Recessed Fluorescent Fixtures & Dynamic Flicker Lights (using InstancedMesh for housings!)
@@ -645,19 +730,51 @@ export class ArchitectureBuilder {
       stem.position.y = 0.22;
       g.add(seat, back, stem);
     } else if (prop.kind === 'locker') {
-      const bodyGeo = this.trackGeo(createBevelledBoxGeometry(0.84, 2.08, 0.74, 0.025, 2));
-      const body = new THREE.Mesh(bodyGeo, metalMat);
-      body.position.y = 1.04;
-      body.castShadow = shadows;
-      body.receiveShadow = shadows;
-      const doorGeo = this.trackGeo(createBevelledBoxGeometry(0.74, 1.94, 0.05, 0.01, 1));
-      const door = new THREE.Mesh(doorGeo, darkMetalMat);
-      door.position.set(0, 1.04, 0.37);
-      if (prop.hidingSpotId) {
-        door.userData = { interactKind: 'hiding', id: prop.hidingSpotId };
-        body.userData = { interactKind: 'hiding', id: prop.hidingSpotId };
+      // Hollow steel locker with slatted eye-level peep vents so hiding players see outside!
+      const sideGeo = this.trackGeo(createBevelledBoxGeometry(0.05, 2.08, 0.74, 0.01, 1));
+      const leftWall = new THREE.Mesh(sideGeo, metalMat);
+      leftWall.position.set(-0.4, 1.04, 0);
+      const rightWall = new THREE.Mesh(sideGeo, metalMat);
+      rightWall.position.set(0.4, 1.04, 0);
+
+      const backGeo = this.trackGeo(createBevelledBoxGeometry(0.84, 2.08, 0.05, 0.01, 1));
+      const backWall = new THREE.Mesh(backGeo, metalMat);
+      backWall.position.set(0, 1.04, -0.35);
+
+      const capGeo = this.trackGeo(createBevelledBoxGeometry(0.84, 0.05, 0.74, 0.01, 1));
+      const roof = new THREE.Mesh(capGeo, metalMat);
+      roof.position.set(0, 2.06, 0);
+      const floor = new THREE.Mesh(capGeo, darkMetalMat);
+      floor.position.set(0, 0.025, 0);
+
+      // Front slatted door (solid bottom & top with horizontal peek slits at eye level y=1.3..1.65)
+      const lowerDoor = new THREE.Mesh(
+        this.trackGeo(createBevelledBoxGeometry(0.76, 1.28, 0.04, 0.008, 1)),
+        darkMetalMat
+      );
+      lowerDoor.position.set(0, 0.66, 0.36);
+
+      const upperDoor = new THREE.Mesh(
+        this.trackGeo(createBevelledBoxGeometry(0.76, 0.36, 0.04, 0.008, 1)),
+        darkMetalMat
+      );
+      upperDoor.position.set(0, 1.88, 0.36);
+
+      const slatGeo = this.trackGeo(new THREE.BoxGeometry(0.76, 0.045, 0.035));
+      const slatMid = new THREE.Mesh(slatGeo, darkMetalMat);
+      slatMid.position.set(0, 1.48, 0.36);
+      const slatTop = new THREE.Mesh(slatGeo, darkMetalMat);
+      slatTop.position.set(0, 1.62, 0.36);
+
+      const doorParts = [leftWall, rightWall, backWall, roof, floor, lowerDoor, upperDoor, slatMid, slatTop];
+      for (const part of doorParts) {
+        part.castShadow = shadows;
+        part.receiveShadow = shadows;
+        if (prop.hidingSpotId) {
+          part.userData = { interactKind: 'hiding', id: prop.hidingSpotId };
+        }
       }
-      g.add(body, door);
+      g.add(...doorParts);
     } else if (prop.kind === 'cabinet' || prop.kind === 'shelf') {
       const w = prop.kind === 'shelf' ? 1.8 : 0.9;
       const d = prop.kind === 'shelf' ? 0.56 : 0.68;

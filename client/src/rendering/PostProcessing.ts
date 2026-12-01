@@ -12,6 +12,7 @@ const HorrorGradingShader = {
     uUnderwater: { value: 0 },
     uDamageFlash: { value: 0 },
     uEnabled: { value: 1 },
+    uLevelTint: { value: new THREE.Vector3(1.04, 1.01, 0.91) },
   },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
@@ -27,6 +28,7 @@ const HorrorGradingShader = {
     uniform float uUnderwater;
     uniform float uDamageFlash;
     uniform float uEnabled;
+    uniform vec3 uLevelTint;
     varying vec2 vUv;
 
     float rand(vec2 co) {
@@ -55,11 +57,10 @@ const HorrorGradingShader = {
       float b = texture2D(tDiffuse, uv - dir * ca).b;
       vec3 col = vec3(r, g, b);
 
-      // Cinematic horror color grading (cool shadows, sickly warm highlights)
+      // Cinematic horror color grading (distinct tint per level)
       float luma = dot(col, vec3(0.299, 0.587, 0.114));
-      vec3 shadowTint = vec3(0.88, 0.92, 0.96);
-      vec3 highTint = vec3(1.04, 1.01, 0.91);
-      col *= mix(shadowTint, highTint, smoothstep(0.05, 0.75, luma));
+      vec3 shadowTint = mix(vec3(0.86, 0.90, 0.95), uLevelTint * 0.85, 0.35);
+      col *= mix(shadowTint, uLevelTint, smoothstep(0.05, 0.75, luma));
 
       // Underwater deep teal tint
       if (uUnderwater > 0.01) {
@@ -117,12 +118,16 @@ export class HorrorPostProcessor {
     underwater: number;
     damageFlash: number;
     enabled: boolean;
+    levelTint?: THREE.Vector3;
   }): void {
     this.gradingPass.uniforms.uTime.value = params.time;
     this.gradingPass.uniforms.uDanger.value = params.danger;
     this.gradingPass.uniforms.uUnderwater.value = params.underwater;
     this.gradingPass.uniforms.uDamageFlash.value = params.damageFlash;
     this.gradingPass.uniforms.uEnabled.value = params.enabled ? 1 : 0;
+    if (params.levelTint) {
+      (this.gradingPass.uniforms.uLevelTint.value as THREE.Vector3).copy(params.levelTint);
+    }
   }
 
   render(): void {

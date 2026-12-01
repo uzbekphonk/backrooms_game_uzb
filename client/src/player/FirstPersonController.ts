@@ -179,17 +179,19 @@ export class FirstPersonController {
   }
 
   setPosition(x: number, y: number, z: number): void {
+    this.body.setTranslation({ x, y: y + 0.92, z }, true);
     this.body.setNextKinematicTranslation({ x, y: y + 0.92, z });
     this.velocityY = 0;
   }
 
-  enterHidingSpot(spotId: string, x: number, y: number, z: number, yaw: number): void {
+  enterHidingSpot(spotId: string, x: number, y: number, z: number, exitX: number, exitZ: number): void {
     if (this.hiding) return;
     this.preHidePos.copy(this.getPosition());
     this.hiding = true;
     this.hidingSpotId = spotId;
     this.flashlightOn = false;
-    this.yaw = yaw;
+    // Face directly outward toward the corridor exit point
+    this.yaw = Math.atan2(-(exitX - x), -(exitZ - z));
     this.pitch = 0;
     this.setPosition(x, y, z);
   }
@@ -276,15 +278,15 @@ export class FirstPersonController {
 
       if (wantsSprint && this.stamina > 0) {
         this.sprinting = true;
-        this.stamina = Math.max(0, this.stamina - clampedDt * 21);
+        this.stamina = Math.max(0, this.stamina - clampedDt * 7.5);
         if (this.stamina <= 0.5) {
           this.staminaExhausted = true;
           this.sprinting = false;
         }
       } else {
         this.sprinting = false;
-        this.stamina = Math.min(100, this.stamina + clampedDt * (wantsMove ? 9 : 16));
-        if (this.staminaExhausted && this.stamina >= 25) {
+        this.stamina = Math.min(100, this.stamina + clampedDt * (wantsMove ? 15 : 25));
+        if (this.staminaExhausted && this.stamina >= 12) {
           this.staminaExhausted = false;
         }
       }

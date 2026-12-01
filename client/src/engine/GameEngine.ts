@@ -417,14 +417,17 @@ export class GameEngine {
     if (cand.kind === 'hiding') {
       if (this.controller.hiding) {
         this.controller.exitHidingSpot(cand.def.exitX, cand.def.exitY, cand.def.exitZ);
+        this.physics?.setLockerHiding(cand.id, false);
         this.audio.playDoorSound(false);
       } else {
+        this.physics?.setLockerHiding(cand.id, true);
         this.controller.enterHidingSpot(
           cand.id,
           cand.def.x,
           cand.def.y,
           cand.def.z,
-          cand.def.yaw
+          cand.def.exitX,
+          cand.def.exitZ
         );
         this.audio.playDoorSound(false);
       }
@@ -896,13 +899,23 @@ export class GameEngine {
       );
     }
 
-    // Post-processing & render
+    // Post-processing & render (distinct color grading per level)
+    const levelTint =
+      this.level.id === 'level02_abandoned_pool'
+        ? new THREE.Vector3(0.84, 1.06, 1.12)
+        : this.level.id === 'level03_industrial_facility'
+          ? new THREE.Vector3(1.12, 0.94, 0.82)
+          : this.level.id === 'level04_forgotten_office'
+            ? new THREE.Vector3(0.90, 0.98, 1.08)
+            : new THREE.Vector3(1.06, 1.01, 0.86);
+
     this.postProcessor.update({
       time: now * 0.001,
       danger: dangerLevel,
       underwater: stepRes.underwater ? 1 : 0,
       damageFlash: this.damageFlash,
       enabled: this.settings.postProcessingEnabled,
+      levelTint,
     });
     this.postProcessor.render();
 

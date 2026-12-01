@@ -21,6 +21,7 @@ export interface DynamicPropBody {
 export class PhysicsWorld {
   public readonly world: RAPIER.World;
   private doorColliders = new Map<string, RAPIER.Collider>();
+  private lockerColliders = new Map<string, RAPIER.Collider>();
   private dynamicProps: DynamicPropBody[] = [];
 
   constructor() {
@@ -161,7 +162,10 @@ export class PhysicsWorld {
       } else if (prop.kind === 'desk') {
         this.createStaticRotatedBox(prop.x, 0.42, prop.z, 1.6, 0.84, 0.8, prop.rotationY);
       } else if (prop.kind === 'locker' || prop.kind === 'cabinet') {
-        this.createStaticRotatedBox(prop.x, 1.05, prop.z, 0.85, 2.1, 0.75, prop.rotationY);
+        const col = this.createStaticRotatedBox(prop.x, 1.05, prop.z, 0.85, 2.1, 0.75, prop.rotationY);
+        if (prop.hidingSpotId) {
+          this.lockerColliders.set(prop.hidingSpotId, col);
+        }
       } else if (prop.kind === 'generator') {
         this.createStaticRotatedBox(prop.x, 0.9, prop.z, 2.0, 1.8, 1.3, prop.rotationY);
       } else if (prop.kind === 'shelf') {
@@ -200,6 +204,12 @@ export class PhysicsWorld {
     collider.setSensor(isOpen);
   }
 
+  setLockerHiding(spotId: string, isInside: boolean): void {
+    const collider = this.lockerColliders.get(spotId);
+    if (!collider) return;
+    collider.setSensor(isInside);
+  }
+
   createStaticBox(cx: number, cy: number, cz: number, sx: number, sy: number, sz: number): void {
     const bodyDesc = RAPIER.RigidBodyDesc.fixed().setTranslation(cx, cy, cz);
     const body = this.world.createRigidBody(bodyDesc);
@@ -215,13 +225,13 @@ export class PhysicsWorld {
     sy: number,
     sz: number,
     rotY: number
-  ): void {
+  ): RAPIER.Collider {
     const bodyDesc = RAPIER.RigidBodyDesc.fixed().setTranslation(cx, cy, cz);
     const body = this.world.createRigidBody(bodyDesc);
     const half = rotY * 0.5;
     body.setRotation({ x: 0, y: Math.sin(half), z: 0, w: Math.cos(half) }, true);
     const colDesc = RAPIER.ColliderDesc.cuboid(sx * 0.5, sy * 0.5, sz * 0.5);
-    this.world.createCollider(colDesc, body);
+    return this.world.createCollider(colDesc, body);
   }
 
   step(dt: number): void {
@@ -238,6 +248,7 @@ export class PhysicsWorld {
 
   dispose(): void {
     this.doorColliders.clear();
+    this.lockerColliders.clear();
     this.dynamicProps = [];
     this.world.free();
   }

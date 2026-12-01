@@ -119,7 +119,7 @@ export function findBestInteraction(
   }
 
   for (const hs of level.hidingSpots) {
-    const res = scorePoint(hs.exitX, hs.y + 1.0, hs.exitZ);
+    const res = scorePoint(hs.x, hs.y + 1.2, hs.z);
     if (res) {
       candidates.push({
         score: res.score + 0.25,

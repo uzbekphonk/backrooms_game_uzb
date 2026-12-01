@@ -27,11 +27,17 @@ export class MonsterBrain {
   private searchPoints: Vec3[] = [];
   private searchIndex = 0;
   private difficultyMult: number;
+  private speedMult: number;
+  private damageMult: number;
+  private graceTimer: number;
 
   constructor(level: LevelDefinition, difficulty: Difficulty = 'normal', lockedDoorIds: Set<string> = new Set()) {
     this.level = level;
     this.navGrid = buildNavGrid(level, 0.45, lockedDoorIds);
-    this.difficultyMult = difficulty === 'nightmare' ? 1.25 : difficulty === 'hard' ? 1.12 : 1.0;
+    this.difficultyMult = difficulty === 'nightmare' ? 1.2 : difficulty === 'hard' ? 1.0 : 0.68;
+    this.speedMult = difficulty === 'nightmare' ? 1.15 : difficulty === 'hard' ? 0.96 : 0.70;
+    this.damageMult = difficulty === 'nightmare' ? 1.25 : difficulty === 'hard' ? 0.95 : 0.60;
+    this.graceTimer = difficulty === 'nightmare' ? 0 : difficulty === 'hard' ? 8 : 22;
 
     this.snapshot = {
       id: `monster_${level.id}`,
@@ -82,6 +88,11 @@ export class MonsterBrain {
     this.attackCooldown = Math.max(0, this.attackCooldown - dt);
     this.pathRecalcTimer -= dt;
     this.stateTimer -= dt;
+    if (this.graceTimer > 0) {
+      this.graceTimer = Math.max(0, this.graceTimer - dt);
+      // During initial grace period, monster patrols its starting wing calmly without detecting/chasing
+      return events;
+    }
 
     // 1. Evaluate vision & hearing against all active players
     let seenPlayer: PlayerSnapshot | null = null;
@@ -139,8 +150,8 @@ export class MonsterBrain {
         this.snapshot.state = 'attacking';
         if (this.attackCooldown <= 0) {
           events.attackedPlayerId = seenPlayer.id;
-          events.attackDamage = Math.round(this.level.monster.attackDamage * this.difficultyMult);
-          this.attackCooldown = 1.35;
+          events.attackDamage = Math.round(this.level.monster.attackDamage * this.damageMult);
+          this.attackCooldown = 1.75;
         }
       } else if (this.snapshot.state === 'chasing' || this.snapshot.state === 'attacking') {
         this.snapshot.state = 'chasing';
@@ -148,9 +159,9 @@ export class MonsterBrain {
       } else {
         // Detecting phase before full chase
         this.snapshot.state = 'detecting';
-        const detectRate = (seenPlayer.flashlightOn ? 2.4 : 1.55) * (1 + Math.max(0, 1 - seenDist / 12));
+        const detectRate = (seenPlayer.flashlightOn ? 1.6 : 0.95) * (1 + Math.max(0, 1 - seenDist / 12));
         this.snapshot.alertLevel = Math.min(1, this.snapshot.alertLevel + dt * detectRate);
-        if (this.snapshot.alertLevel >= 0.85 || seenDist < 5.5) {
+        if (this.snapshot.alertLevel >= 0.92 || seenDist < 4.2) {
           this.snapshot.state = 'chasing';
           this.snapshot.alertLevel = 1;
         }
@@ -190,8 +201,8 @@ export class MonsterBrain {
               this.snapshot.state = 'attacking';
               if (this.attackCooldown <= 0) {
                 events.attackedPlayerId = p.id;
-                events.attackDamage = Math.round(this.level.monster.attackDamage * this.difficultyMult);
-                this.attackCooldown = 1.5;
+                events.attackDamage = Math.round(this.level.monster.attackDamage * this.damageMult);
+                this.attackCooldown = 1.75;
               }
             }
           }
@@ -212,7 +223,7 @@ export class MonsterBrain {
 
     // 3. Determine navigation target & speed
     let target: Vec3 | null = null;
-    let speed = this.level.monster.patrolSpeed * this.difficultyMult;
+    let speed = this.level.monster.patrolSpeed * this.speedMult;
 
     if (this.snapshot.state === 'patrol') {
       const wps = this.level.monster.patrolWaypoints;
@@ -229,16 +240,16 @@ export class MonsterBrain {
         this.faceTowards(this.snapshot.lastHeardPos.x, this.snapshot.lastHeardPos.z, dt * 6);
       }
     } else if (this.snapshot.state === 'investigating') {
-      speed = this.level.monster.patrolSpeed * 1.25 * this.difficultyMult;
+      speed = this.level.monster.patrolSpeed * 1.18 * this.speedMult;
       target = this.snapshot.lastHeardPos;
     } else if (this.snapshot.state === 'detecting') {
-      speed = this.level.monster.patrolSpeed * 0.75;
+      speed = this.level.monster.patrolSpeed * 0.75 * this.speedMult;
       target = seenPlayer ? { x: seenPlayer.x, y: seenPlayer.y, z: seenPlayer.z } : this.snapshot.lastHeardPos;
     } else if (this.snapshot.state === 'chasing' || this.snapshot.state === 'attacking') {
-      speed = this.level.monster.chaseSpeed * this.difficultyMult;
+      speed = this.level.monster.chaseSpeed * this.speedMult;
       target = seenPlayer ? { x: seenPlayer.x, y: seenPlayer.y, z: seenPlayer.z } : this.snapshot.lastHeardPos;
     } else if (this.snapshot.state === 'searching') {
-      speed = this.level.monster.patrolSpeed * 1.1;
+      speed = this.level.monster.patrolSpeed * 1.05 * this.speedMult;
       if (this.searchPoints.length > 0) {
         const sp = this.searchPoints[this.searchIndex % this.searchPoints.length];
         if (Math.hypot(sp.x - this.snapshot.x, sp.z - this.snapshot.z) < 1.1) {

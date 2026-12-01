@@ -29,8 +29,16 @@ function makePlayer(overrides: Partial<PlayerSnapshot> = {}): PlayerSnapshot {
 }
 
 describe('MonsterBrain 7-State AI', () => {
-  it('transitions from patrol -> hearing -> investigating -> detecting -> chasing -> attacking -> searching', () => {
+  it('gives players a grace period on normal difficulty before hunting', () => {
     const brain = new MonsterBrain(LEVEL_01_YELLOW_MAZE, 'normal');
+    const closed = new Set<string>(['door_l1_maint', 'door_l1_exit']);
+    const visiblePlayer = makePlayer({ x: 4, z: 22, flashlightOn: true });
+    brain.step(1.0, [visiblePlayer], closed);
+    expect(brain.snapshot.state).toBe('patrol');
+  });
+
+  it('transitions from patrol -> hearing -> investigating -> detecting -> chasing -> attacking -> searching', () => {
+    const brain = new MonsterBrain(LEVEL_01_YELLOW_MAZE, 'nightmare');
     const closed = new Set<string>(['door_l1_maint', 'door_l1_exit']);
 
     // Starts in patrol
