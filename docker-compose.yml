@@ -1,0 +1,33 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: backrooms
+      POSTGRES_PASSWORD: backrooms_secret_password
+      POSTGRES_DB: backrooms_db
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U backrooms -d backrooms_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  game-server:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PORT: 2567
+      DATABASE_URL: postgresql://backrooms:backrooms_secret_password@postgres:5432/backrooms_db
+      JWT_SECRET: change-this-in-production-to-a-64-char-random-secret
+    ports:
+      - "2567:2567"
+
+volumes:
+  pgdata:

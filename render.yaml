@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: backrooms-oxirgi-chiqish
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: PORT
+        value: "2567"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
