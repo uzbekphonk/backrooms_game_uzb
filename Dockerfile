@@ -12,7 +12,7 @@ COPY shared ./shared
 COPY server ./server
 COPY client ./client
 
-RUN rm -f shared/tsconfig.tsbuildinfo && npm run build
+RUN npm run build --workspace=shared && npm run build --workspace=server && npm run build --workspace=client
 
 FROM node:24-alpine AS runner
 WORKDIR /app
