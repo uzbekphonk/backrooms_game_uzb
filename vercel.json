@@ -1,7 +1,7 @@
 {
   "framework": "vite",
   "installCommand": "npm install --no-audit --no-fund",
-  "buildCommand": "npm run build --workspace=shared && npm run build --workspace=client",
+  "buildCommand": "npm --prefix shared run build && npm --prefix client run build",
   "outputDirectory": "client/dist",
   "rewrites": [
     { "source": "/(.*)", "destination": "/index.html" }
