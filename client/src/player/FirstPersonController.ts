@@ -336,7 +336,11 @@ export class FirstPersonController {
         z: moveZ * clampedDt,
       };
 
-      this.controller.computeColliderMovement(this.collider, desiredTranslation);
+      this.controller.computeColliderMovement(
+        this.collider,
+        desiredTranslation,
+        RAPIER.QueryFilterFlags.EXCLUDE_SENSORS
+      );
       const corrected = this.controller.computedMovement();
       this.grounded = this.controller.computedGrounded();
 

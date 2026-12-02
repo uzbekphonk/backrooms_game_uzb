@@ -202,12 +202,14 @@ export class PhysicsWorld {
     const collider = this.doorColliders.get(doorId);
     if (!collider) return;
     collider.setSensor(isOpen);
+    collider.setEnabled(!isOpen);
   }
 
   setLockerHiding(spotId: string, isInside: boolean): void {
     const collider = this.lockerColliders.get(spotId);
     if (!collider) return;
     collider.setSensor(isInside);
+    collider.setEnabled(!isInside);
   }
 
   createStaticBox(cx: number, cy: number, cz: number, sx: number, sy: number, sz: number): void {
